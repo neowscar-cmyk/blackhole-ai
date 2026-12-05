@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BlackholeAI</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#18181f;--line:#2b2b35;--muted:#9696a5;--white:#f4f4f7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 12%,#20202b 0%,#101014 48%);color:var(--white);font:15px Inter,ui-sans-serif,system-ui,Arial;min-height:100vh}
+header{height:70px;border-bottom:1px solid #ffffff12;display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:.2px}.logo{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#050507 0 25%,#9b9baa 27% 31%,#292936 38%,#09090d 66%);box-shadow:0 0 18px #a5a5c344}
+.pill{border:1px solid var(--line);border-radius:999px;padding:8px 12px;color:#c6c6d0;font-size:12px}
+main{width:min(850px,calc(100% - 32px));margin:9vh auto 50px;text-align:center}.hero-logo{width:76px;height:76px;margin:0 auto 24px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#020204 0 27%,#d0d0dc 29% 32%,#444452 36%,#111116 62%);box-shadow:0 0 55px #b9b9ff26,0 0 0 1px #ffffff24}
+h1{font-size:clamp(34px,6vw,52px);letter-spacing:-1.8px;margin:0 0 12px}.sub{color:var(--muted);font-size:16px;margin:0 auto 34px}
+.chat{background:#17171e;border:1px solid #343440;border-radius:18px;padding:14px;box-shadow:0 20px 70px #0007;text-align:left}
+textarea{width:100%;min-height:105px;resize:vertical;background:transparent;border:0;outline:0;color:var(--white);font:15px inherit;padding:10px 8px}textarea::placeholder{color:#777785}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #ffffff12;padding:12px 4px 2px}
+select,.secondary{background:#22222b;color:#ddd;border:1px solid #383844;border-radius:10px;padding:10px 12px;font-size:13px}
+.spacer{flex:1}.send{background:#f1f1f5;color:#111116;border:0;border-radius:10px;padding:11px 18px;font-weight:750;cursor:pointer}.send:hover{background:white}
+.output{display:none;text-align:left;margin-top:18px;padding:18px;background:#14141a;border:1px solid var(--line);border-radius:14px;white-space:pre-wrap;line-height:1.6;color:#d7d7e0}
+.footer{margin-top:26px;color:#777785;font-size:12px}.status{margin-top:16px;color:#aaaaba;font-size:12px}
+@media(max-width:520px){header{padding:0 16px}main{margin-top:7vh}.controls select{flex:1}.spacer{display:none}.send{width:100%}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo"></div><span>BlackholeAI</span></div><div class="pill">ROBLOX STUDIO AI</div></header>
+<main>
+<div class="hero-logo"></div>
+<h1>Build beyond limits.</h1>
+<p class="sub">Your AI workspace for creating Roblox experiences.</p>
+<section class="chat">
+<textarea id="prompt" placeholder="Ask BlackholeAI to create a script, build a UI, or fix an error..."></textarea>
+<div class="controls">
+<select id="mode" aria-label="Task mode"><option>Generate Script</option><option>Create UI</option><option>Fix Script</option><option>Explain Code</option></select>
+<div class="spacer"></div>
+<button class="secondary" id="connect">Connect Studio</button>
+<button class="send" id="send">Send ↗</button>
+</div>
+</section>
+<div class="status" id="status">Website preview · AI server not connected yet</div>
+<div class="output" id="output"></div>
+<p class="footer">BlackholeAI · Made for Roblox creators</p>
+</main>
+<script>
+const statusEl=document.getElementById('status'), output=document.getElementById('output');
+document.getElementById('connect').addEventListener('click',()=>{statusEl.textContent='Studio pairing will be enabled after the online server is configured.'});
+document.getElementById('send').addEventListener('click',()=>{
+ const p=document.getElementById('prompt').value.trim();
+ if(!p){statusEl.textContent='Type a request first.';return}
+ output.style.display='block';
+ output.textContent='Your request is ready: "'+p+'"\n\nThe AI service is not connected yet. We will connect this website to the hosted BlackholeAI server in the next setup step.';
+ statusEl.textContent='Preview mode · No AI request was sent';
+});
+</script>
+</body></html>
