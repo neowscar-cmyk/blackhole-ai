@@ -2,8 +2,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BlackholeAI</title>
 <style>
 :root {
@@ -19,7 +19,7 @@ body {
   margin:0;
   background:radial-gradient(ellipse at 50% 12%,#20202b 0%,#101014 48%);
   color:var(--white);
-  font:15px Inter,system-ui,Arial;
+  font:15px Arial,sans-serif;
   min-height:100vh;
 }
 header {
@@ -30,12 +30,7 @@ header {
   justify-content:space-between;
   padding:0 28px;
 }
-.brand {
-  display:flex;
-  align-items:center;
-  gap:11px;
-  font-weight:750;
-}
+.brand { display:flex;align-items:center;gap:11px;font-weight:750; }
 .logo,.hero-logo {
   border-radius:50%;
   background:radial-gradient(circle at 50% 50%,#050507 0 25%,#9b9baa 27% 31%,#292936 38%,#09090d 66%);
@@ -48,25 +43,10 @@ header {
   color:#c6c6d0;
   font-size:12px;
 }
-main {
-  width:min(850px,calc(100% - 32px));
-  margin:9vh auto 50px;
-  text-align:center;
-}
-.hero-logo {
-  width:76px;
-  height:76px;
-  margin:0 auto 24px;
-  box-shadow:0 0 55px #b9b9ff26;
-}
-h1 {
-  font-size:clamp(34px,6vw,52px);
-  margin:0 0 12px;
-}
-.sub {
-  color:var(--muted);
-  margin:0 auto 34px;
-}
+main { width:min(850px,calc(100% - 32px));margin:9vh auto 50px;text-align:center; }
+.hero-logo { width:76px;height:76px;margin:0 auto 24px;box-shadow:0 0 55px #b9b9ff26; }
+h1 { font-size:clamp(34px,6vw,52px);margin:0 0 12px; }
+.sub { color:var(--muted);margin:0 auto 34px; }
 .chat {
   background:#17171e;
   border:1px solid #343440;
@@ -82,7 +62,7 @@ textarea {
   border:0;
   outline:0;
   color:var(--white);
-  font:15px inherit;
+  font:15px Arial,sans-serif;
   padding:10px 8px;
 }
 textarea::placeholder { color:#777785; }
@@ -125,16 +105,8 @@ button { cursor:pointer; }
   line-height:1.6;
   color:#d7d7e0;
 }
-.footer {
-  margin-top:26px;
-  color:#777785;
-  font-size:12px;
-}
-.status {
-  margin-top:16px;
-  color:#aaaaba;
-  font-size:12px;
-}
+.footer { margin-top:26px;color:#777785;font-size:12px; }
+.status { margin-top:16px;color:#aaaaba;font-size:12px; }
 @media(max-width:520px) {
   header { padding:0 16px; }
   main { margin-top:7vh; }
@@ -145,7 +117,6 @@ button { cursor:pointer; }
 </style>
 </head>
 <body>
-
 <header>
   <div class="brand">
     <div class="logo"></div>
@@ -160,18 +131,16 @@ button { cursor:pointer; }
   <p class="sub">Your AI workspace for creating Roblox experiences.</p>
 
   <section class="chat">
-    <textarea id="prompt" placeholder="Ask BlackholeAI to create a script, build a UI, or fix an error..."></textarea>
-
+    <textarea id="prompt" placeholder="Tell BlackholeAI what to build in Roblox Studio..."></textarea>
     <div class="controls">
       <select id="mode" aria-label="Task mode">
-        <option>Generate Script</option>
+        <option>Create in Studio</option>
         <option>Create UI</option>
-        <option>Fix Script</option>
-        <option>Explain Code</option>
+        <option>Generate Script</option>
+        <option>Build</option>
       </select>
-
       <div class="spacer"></div>
-      <button class="secondary" id="connect">Connect Studio</button>
+      <button class="secondary" id="connect">Check Server</button>
       <button class="send" id="send">Send ↗</button>
     </div>
   </section>
@@ -200,53 +169,55 @@ document.getElementById('connect').addEventListener('click', async () => {
       throw new Error('Server is not ready.');
     }
 
-    statusEl.textContent = 'AI server connected! Studio pairing is not set up yet.';
+    statusEl.textContent = 'BlackholeAI server is online!';
   } catch (error) {
     statusEl.textContent = 'Could not connect to BlackholeAI.';
   }
 });
 
-document.getElementById('send').addEventListener('click', async () => {
-  const p = promptBox.value.trim();
+sendButton.addEventListener('click', async () => {
+  const prompt = promptBox.value.trim();
   const mode = document.getElementById('mode').value;
 
-  if (!p) {
+  if (!prompt) {
     statusEl.textContent = 'Type a request first.';
     return;
   }
 
   output.style.display = 'block';
-  output.textContent = 'BlackholeAI is thinking...';
-  statusEl.textContent = 'Sending your request...';
+  output.textContent = 'BlackholeAI is preparing your build...';
+  statusEl.textContent = 'Sending request to Roblox Studio...';
   sendButton.disabled = true;
 
   try {
-    const response = await fetch(API + '/api/chat', {
+    const response = await fetch(API + '/api/send', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: 'Task: ' + mode + '\n\nUser request: ' + p
+        message: 'Task: ' + mode + '\n\nUser request: ' + prompt
       })
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || 'AI request failed.');
+      throw new Error(data.error || 'Request failed.');
     }
 
-    output.textContent = data.reply;
-    statusEl.textContent = 'BlackholeAI is connected!';
+    if (data.status === 'queued') {
+      output.textContent = 'Your request was sent! Check Roblox Studio.';
+      statusEl.textContent = 'Request sent to Roblox Studio!';
+    } else {
+      throw new Error('The server did not confirm the request.');
+    }
+
   } catch (error) {
     output.textContent = 'Something went wrong: ' + error.message;
-    statusEl.textContent = 'Connection failed. Please try again.';
+    statusEl.textContent = 'Request failed. Please try again.';
   } finally {
     sendButton.disabled = false;
   }
 });
 </script>
-
 </body>
 </html>
