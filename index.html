@@ -83,7 +83,8 @@ select,.secondary {
 }
 .spacer { flex:1; }
 button { cursor:pointer; }
-.send {
+button:disabled { opacity:.5;cursor:wait; }
+.send,.approve {
   background:#f1f1f5;
   color:#111116;
   border:0;
@@ -91,7 +92,13 @@ button { cursor:pointer; }
   padding:11px 18px;
   font-weight:750;
 }
-.send:disabled { opacity:.5;cursor:wait; }
+.secondary,.cancel {
+  background:#22222b;
+  color:#ddd;
+  border:1px solid #383844;
+  border-radius:10px;
+  padding:11px 18px;
+}
 .output {
   display:none;
   text-align:left;
@@ -100,10 +107,18 @@ button { cursor:pointer; }
   background:#14141a;
   border:1px solid var(--line);
   border-radius:14px;
-  white-space:pre-wrap;
   overflow-wrap:anywhere;
   line-height:1.6;
   color:#d7d7e0;
+}
+.output h2 { margin:0 0 12px;font-size:20px; }
+.output ol { padding-left:23px; }
+.output li { margin:9px 0; }
+.actions {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:18px;
 }
 .footer { margin-top:26px;color:#777785;font-size:12px; }
 .status { margin-top:16px;color:#aaaaba;font-size:12px; }
@@ -113,6 +128,7 @@ button { cursor:pointer; }
   .controls select { flex:1; }
   .spacer { display:none; }
   .send { width:100%; }
+  .actions button { flex:1; }
 }
 </style>
 </head>
@@ -141,12 +157,21 @@ button { cursor:pointer; }
       </select>
       <div class="spacer"></div>
       <button class="secondary" id="connect">Check Server</button>
-      <button class="send" id="send">Send ↗</button>
+      <button class="send" id="send">Create Plan ↗</button>
     </div>
   </section>
 
   <div class="status" id="status">BlackholeAI ready</div>
-  <div class="output" id="output"></div>
+
+  <section class="output" id="output">
+    <h2>Your building plan</h2>
+    <ol id="plan"></ol>
+    <div class="actions">
+      <button class="approve" id="approve">Approve Plan ✓</button>
+      <button class="cancel" id="cancel">Cancel</button>
+    </div>
+  </section>
+
   <p class="footer">BlackholeAI · Made for Roblox creators</p>
 </main>
 
@@ -155,8 +180,13 @@ const API = 'https://blackhole-ai.neowscar.workers.dev';
 
 const statusEl = document.getElementById('status');
 const output = document.getElementById('output');
+const planList = document.getElementById('plan');
 const promptBox = document.getElementById('prompt');
 const sendButton = document.getElementById('send');
+const approveButton = document.getElementById('approve');
+const cancelButton = document.getElementById('cancel');
+
+let currentPlanId = null;
 
 document.getElementById('connect').addEventListener('click', async () => {
   statusEl.textContent = 'Checking BlackholeAI...';
@@ -184,10 +214,10 @@ sendButton.addEventListener('click', async () => {
     return;
   }
 
-  output.style.display = 'block';
-  output.textContent = 'BlackholeAI is preparing your build...';
-  statusEl.textContent = 'Sending request to Roblox Studio...';
+  currentPlanId = null;
+  output.style.display = 'none';
   sendButton.disabled = true;
+  statusEl.textContent = 'BlackholeAI is thinking...';
 
   try {
     const response = await fetch(API + '/api/send', {
@@ -204,18 +234,89 @@ sendButton.addEventListener('click', async () => {
       throw new Error(data.error || 'Request failed.');
     }
 
-    if (data.status === 'queued') {
-      output.textContent = 'Your request was sent! Check Roblox Studio.';
-      statusEl.textContent = 'Request sent to Roblox Studio!';
-    } else {
-      throw new Error('The server did not confirm the request.');
+    if (data.status !== 'awaiting_approval' ||
+        !data.id ||
+        !Array.isArray(data.plan)) {
+      throw new Error('The server returned an invalid plan.');
     }
 
+    currentPlanId = data.id;
+    planList.replaceChildren();
+
+    data.plan.forEach(step => {
+      const item = document.createElement('li');
+      item.textContent = step;
+      planList.appendChild(item);
+    });
+
+    output.style.display = 'block';
+    statusEl.textContent = 'Your plan is ready! Review it before approving.';
   } catch (error) {
+    output.style.display = 'block';
     output.textContent = 'Something went wrong: ' + error.message;
-    statusEl.textContent = 'Request failed. Please try again.';
+    statusEl.textContent = 'Could not create your plan.';
   } finally {
     sendButton.disabled = false;
+  }
+});
+
+approveButton.addEventListener('click', async () => {
+  if (!currentPlanId) return;
+
+  approveButton.disabled = true;
+  cancelButton.disabled = true;
+  statusEl.textContent = 'Approving your plan...';
+
+  try {
+    const response = await fetch(API + '/api/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: currentPlanId })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Approval failed.');
+    }
+
+    currentPlanId = null;
+    output.textContent = 'Plan approved! BlackholeAI has sent the build to Roblox Studio. Check your Studio window.';
+    statusEl.textContent = 'Plan approved!';
+  } catch (error) {
+    statusEl.textContent = 'Approval failed: ' + error.message;
+    approveButton.disabled = false;
+    cancelButton.disabled = false;
+  }
+});
+
+cancelButton.addEventListener('click', async () => {
+  if (!currentPlanId) return;
+
+  approveButton.disabled = true;
+  cancelButton.disabled = true;
+  statusEl.textContent = 'Cancelling plan...';
+
+  try {
+    const response = await fetch(API + '/api/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: currentPlanId })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Cancellation failed.');
+    }
+
+    currentPlanId = null;
+    output.textContent = 'Plan cancelled. Nothing was sent to Roblox Studio.';
+    statusEl.textContent = 'Plan cancelled.';
+  } catch (error) {
+    statusEl.textContent = 'Cancellation failed: ' + error.message;
+    approveButton.disabled = false;
+    cancelButton.disabled = false;
   }
 });
 </script>
