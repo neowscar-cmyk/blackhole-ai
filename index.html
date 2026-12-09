@@ -8,8 +8,6 @@
 <style>
 :root {
   color-scheme: dark;
-  --bg:#101014;
-  --panel:#18181f;
   --line:#2b2b35;
   --muted:#9696a5;
   --white:#f4f4f7;
@@ -74,31 +72,24 @@ textarea::placeholder { color:#777785; }
   border-top:1px solid #ffffff12;
   padding:12px 4px 2px;
 }
-select,.secondary {
-  background:#22222b;
-  color:#ddd;
-  border:1px solid #383844;
-  border-radius:10px;
-  padding:10px 12px;
-}
-.spacer { flex:1; }
-button { cursor:pointer; }
-button:disabled { opacity:.5;cursor:wait; }
-.send,.approve {
-  background:#f1f1f5;
-  color:#111116;
-  border:0;
+button {
+  cursor:pointer;
   border-radius:10px;
   padding:11px 18px;
-  font-weight:750;
 }
+button:disabled { opacity:.5;cursor:wait; }
 .secondary,.cancel {
   background:#22222b;
   color:#ddd;
   border:1px solid #383844;
-  border-radius:10px;
-  padding:11px 18px;
 }
+.send,.approve {
+  background:#f1f1f5;
+  color:#111116;
+  border:0;
+  font-weight:750;
+}
+.spacer { flex:1; }
 .output {
   display:none;
   text-align:left;
@@ -120,12 +111,12 @@ button:disabled { opacity:.5;cursor:wait; }
   flex-wrap:wrap;
   margin-top:18px;
 }
+.result { margin-top:14px;color:#bdbdce; }
 .footer { margin-top:26px;color:#777785;font-size:12px; }
 .status { margin-top:16px;color:#aaaaba;font-size:12px; }
 @media(max-width:520px) {
   header { padding:0 16px; }
   main { margin-top:7vh; }
-  .controls select { flex:1; }
   .spacer { display:none; }
   .send { width:100%; }
   .actions button { flex:1; }
@@ -149,12 +140,7 @@ button:disabled { opacity:.5;cursor:wait; }
   <section class="chat">
     <textarea id="prompt" placeholder="Tell BlackholeAI what to build in Roblox Studio..."></textarea>
     <div class="controls">
-      <select id="mode" aria-label="Task mode">
-        <option>Create in Studio</option>
-        <option>Create UI</option>
-        <option>Generate Script</option>
-        <option>Build</option>
-      </select>
+      <div class="pill">BUILD</div>
       <div class="spacer"></div>
       <button class="secondary" id="connect">Check Server</button>
       <button class="send" id="send">Create Plan ↗</button>
@@ -166,10 +152,13 @@ button:disabled { opacity:.5;cursor:wait; }
   <section class="output" id="output">
     <h2>Your building plan</h2>
     <ol id="plan"></ol>
-    <div class="actions">
+
+    <div class="actions" id="actions">
       <button class="approve" id="approve">Approve Plan ✓</button>
       <button class="cancel" id="cancel">Cancel</button>
     </div>
+
+    <div class="result" id="result"></div>
   </section>
 
   <p class="footer">BlackholeAI · Made for Roblox creators</p>
@@ -185,6 +174,8 @@ const promptBox = document.getElementById('prompt');
 const sendButton = document.getElementById('send');
 const approveButton = document.getElementById('approve');
 const cancelButton = document.getElementById('cancel');
+const actions = document.getElementById('actions');
+const resultEl = document.getElementById('result');
 
 let currentPlanId = null;
 
@@ -201,13 +192,12 @@ document.getElementById('connect').addEventListener('click', async () => {
 
     statusEl.textContent = 'BlackholeAI server is online!';
   } catch (error) {
-    statusEl.textContent = 'Could not connect to BlackholeAI.';
+    statusEl.textContent = 'Could not connect to BlackholeAI: ' + error.message;
   }
 });
 
 sendButton.addEventListener('click', async () => {
   const prompt = promptBox.value.trim();
-  const mode = document.getElementById('mode').value;
 
   if (!prompt) {
     statusEl.textContent = 'Type a request first.';
@@ -216,6 +206,12 @@ sendButton.addEventListener('click', async () => {
 
   currentPlanId = null;
   output.style.display = 'none';
+  planList.replaceChildren();
+  resultEl.textContent = '';
+  actions.style.display = 'flex';
+
+  approveButton.disabled = false;
+  cancelButton.disabled = false;
   sendButton.disabled = true;
   statusEl.textContent = 'BlackholeAI is thinking...';
 
@@ -224,7 +220,7 @@ sendButton.addEventListener('click', async () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: 'Task: ' + mode + '\n\nUser request: ' + prompt
+        message: 'Task: Build\n\nUser request: ' + prompt
       })
     });
 
@@ -234,27 +230,28 @@ sendButton.addEventListener('click', async () => {
       throw new Error(data.error || 'Request failed.');
     }
 
-    if (data.status !== 'awaiting_approval' ||
-        !data.id ||
-        !Array.isArray(data.plan)) {
+    if (
+      data.status !== 'awaiting_approval' ||
+      !data.id ||
+      !Array.isArray(data.plan) ||
+      data.plan.length === 0
+    ) {
       throw new Error('The server returned an invalid plan.');
     }
 
     currentPlanId = data.id;
-    planList.replaceChildren();
 
     data.plan.forEach(step => {
       const item = document.createElement('li');
-      item.textContent = step;
+      item.textContent = String(step);
       planList.appendChild(item);
     });
 
     output.style.display = 'block';
     statusEl.textContent = 'Your plan is ready! Review it before approving.';
+
   } catch (error) {
-    output.style.display = 'block';
-    output.textContent = 'Something went wrong: ' + error.message;
-    statusEl.textContent = 'Could not create your plan.';
+    statusEl.textContent = 'Could not create your plan: ' + error.message;
   } finally {
     sendButton.disabled = false;
   }
@@ -281,8 +278,11 @@ approveButton.addEventListener('click', async () => {
     }
 
     currentPlanId = null;
-    output.textContent = 'Plan approved! BlackholeAI has sent the build to Roblox Studio. Check your Studio window.';
+    actions.style.display = 'none';
+    resultEl.textContent =
+      'Plan approved! The build was sent to Roblox Studio. Check your Studio window.';
     statusEl.textContent = 'Plan approved!';
+
   } catch (error) {
     statusEl.textContent = 'Approval failed: ' + error.message;
     approveButton.disabled = false;
@@ -311,8 +311,10 @@ cancelButton.addEventListener('click', async () => {
     }
 
     currentPlanId = null;
-    output.textContent = 'Plan cancelled. Nothing was sent to Roblox Studio.';
+    actions.style.display = 'none';
+    resultEl.textContent = 'Plan cancelled. Nothing was sent to Roblox Studio.';
     statusEl.textContent = 'Plan cancelled.';
+
   } catch (error) {
     statusEl.textContent = 'Cancellation failed: ' + error.message;
     approveButton.disabled = false;
